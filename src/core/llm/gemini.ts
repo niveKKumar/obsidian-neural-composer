@@ -379,8 +379,6 @@ export class GeminiProvider extends BaseLLMProvider<
               const parts = (chunk.candidates?.[0]?.content?.parts ?? []) as any[]
               const fnParts = parts.filter((p) => p.functionCall)
               if (fnParts.length === 0) return undefined
-              // DEBUG — remove before release
-              console.error('[NC-DEBUG] raw streaming parts:', JSON.stringify(parts, null, 2))
               return fnParts.map((part, index) => ({
                 index,
                 id: uuidv4(),
