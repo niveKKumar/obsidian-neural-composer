@@ -74,6 +74,8 @@ export type ToolCall = {
     arguments?: string
     name: string
   }
+  /** Gemini thinking models: see ToolCallRequest.thought_signature */
+  thought_signature?: string
 }
 
 export type ToolCallDelta = {
@@ -84,4 +86,6 @@ export type ToolCallDelta = {
     arguments?: string
     name?: string
   }
+  /** Gemini thinking models: see ToolCallRequest.thought_signature */
+  thought_signature?: string
 }

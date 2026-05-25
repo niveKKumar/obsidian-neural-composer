@@ -268,14 +268,16 @@ export class GeminiProvider extends BaseLLMProvider<
           ...(message.tool_calls?.map((toolCall): FunctionCallPart => {
             try {
               const args = JSON.parse(toolCall.arguments ?? '{}')
-              return {
-                functionCall: {
-                  name: toolCall.name,
-                  args,
-                },
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const part: any = { functionCall: { name: toolCall.name, args } }
+              // Gemini thinking models (2.5+): re-attach thoughtSignature so the
+              // API can validate the function call against the model's reasoning.
+              // Without this, every multi-turn tool call returns a 400 error.
+              if (toolCall.thought_signature) {
+                part.thoughtSignature = toolCall.thought_signature
               }
+              return part as FunctionCallPart
             } catch {
-              // If the arguments are not valid JSON, return an empty object
               return {
                 functionCall: {
                   name: toolCall.name,
@@ -325,14 +327,23 @@ export class GeminiProvider extends BaseLLMProvider<
           message: {
             content: response.response.text(),
             role: 'assistant',
-            tool_calls: response.response.functionCalls()?.map((f) => ({
-              id: uuidv4(),
-              type: 'function',
-              function: {
-                name: f.name,
-                arguments: JSON.stringify(f.args),
-              },
-            })),
+            // Access raw parts instead of functionCalls() helper so we can
+            // capture thoughtSignature, which the helper discards.
+            tool_calls: (() => {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const parts = (response.response.candidates?.[0]?.content?.parts ?? []) as any[]
+              const fnParts = parts.filter((p) => p.functionCall)
+              if (fnParts.length === 0) return undefined
+              return fnParts.map((part) => ({
+                id: uuidv4(),
+                type: 'function' as const,
+                function: {
+                  name: part.functionCall.name,
+                  arguments: JSON.stringify(part.functionCall.args),
+                },
+                thought_signature: part.thoughtSignature ?? undefined,
+              }))
+            })(),
           },
         },
       ],
@@ -362,15 +373,23 @@ export class GeminiProvider extends BaseLLMProvider<
           finish_reason: chunk.candidates?.[0]?.finishReason ?? null,
           delta: {
             content: chunk.text(),
-            tool_calls: chunk.functionCalls()?.map((f, index) => ({
-              index,
-              id: uuidv4(),
-              type: 'function',
-              function: {
-                name: f.name,
-                arguments: JSON.stringify(f.args),
-              },
-            })),
+            // Access raw parts to capture thoughtSignature (same as non-streaming).
+            tool_calls: (() => {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const parts = (chunk.candidates?.[0]?.content?.parts ?? []) as any[]
+              const fnParts = parts.filter((p) => p.functionCall)
+              if (fnParts.length === 0) return undefined
+              return fnParts.map((part, index) => ({
+                index,
+                id: uuidv4(),
+                type: 'function' as const,
+                function: {
+                  name: part.functionCall.name,
+                  arguments: JSON.stringify(part.functionCall.args),
+                },
+                thought_signature: part.thoughtSignature ?? undefined,
+              }))
+            })(),
           },
         },
       ],
