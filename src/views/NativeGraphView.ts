@@ -234,10 +234,15 @@ export class NativeGraphView extends ItemView {
 
     container.addClass('nrlcmp-graph-view')
 
-    // On mobile the 320px sidebar dominates a narrow viewport — start with it
-    // collapsed off-screen; users toggle it via the mobile-only toolbar button.
-    if (Platform.isMobile) {
+    // Obsidian quirks on iPad: Platform.isMobile is FALSE there (it's reserved
+    // for phones), even though it's clearly not the electron desktop app. We
+    // gate the "this is not desktop" behaviors on !Platform.isDesktop, and use
+    // Platform.isPhone separately for the things that only make sense on a
+    // really narrow viewport (overlay sidebar that has to slide in).
+    if (!Platform.isDesktop) {
       container.addClass('nrlcmp-mobile-layout')
+    }
+    if (Platform.isPhone) {
       container.addClass('nrlcmp-sidebar-hidden')
     }
 
@@ -682,12 +687,12 @@ export class NativeGraphView extends ItemView {
     this.graph = new Graph()
     const LABEL_THRESHOLD = 4
 
-    // Mobile screens are dense — shrink nodes so the graph isn't drowned in
-    // overlapping circles. Desktop keeps its existing sizing.
-    const isMobile = Platform.isMobile
-    const sizeScale = isMobile ? 0.175 : 1
-    const sizeMin = isMobile ? 0.75 : 3
-    const sizeMax = isMobile ? 3 : 20
+    // Tier node sizing by form factor: phones get the tightest values so dense
+    // graphs stay legible, tablets get a middle ground (more screen but still
+    // touch-sized), desktop keeps its original generous sizing.
+    const sizeScale = Platform.isPhone ? 0.175 : Platform.isTablet ? 0.4 : 1
+    const sizeMin = Platform.isPhone ? 0.75 : Platform.isTablet ? 1.5 : 3
+    const sizeMax = Platform.isPhone ? 3 : Platform.isTablet ? 8 : 20
 
     nodes.forEach((n) => {
       if (!this.graph?.hasNode(n.id)) {
@@ -900,7 +905,7 @@ export class NativeGraphView extends ItemView {
       .backgroundColor('#000005')
       .nodeAutoColorBy('type')
       .nodeVal('val')
-      .nodeRelSize(Platform.isMobile ? 0.75 : 4)
+      .nodeRelSize(Platform.isPhone ? 0.75 : Platform.isTablet ? 2 : 4)
       .nodeLabel('id')
       .nodeOpacity(0.9)
       .linkWidth(0.6)
